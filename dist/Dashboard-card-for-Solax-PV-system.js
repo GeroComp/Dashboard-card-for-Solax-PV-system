@@ -45,6 +45,22 @@ class SolaxCard extends HTMLElement {
     this.shadowRoot || this.attachShadow({ mode: 'open' });
     this.build();
     if (this._hass) this.hass = this._hass;
+    this.checkImage();
+  }
+
+  // Když vlastní obrázek nejde načíst, použije se přibalené pozadí.
+  checkImage() {
+    const cfg = this.config;
+    if (cfg.image === DEFAULT_IMAGE) return;
+    const img = new Image();
+    img.onerror = () => {
+      if (this.config !== cfg) return;
+      console.warn(`SolaX FVE karta: obrázek ${cfg.image} nenalezen, použit výchozí.`);
+      this.config = { ...cfg, image: DEFAULT_IMAGE };
+      this.build();
+      if (this._hass) this.hass = this._hass;
+    };
+    img.src = cfg.image;
   }
 
   build() {
@@ -455,6 +471,9 @@ class SolaxCardEditor extends HTMLElement {
     const f = document.createElement('ha-form');
     f.hass = this._hass; f.schema = schema; f.data = data;
     f.computeLabel = s => (schema[0].name === 'state' ? ENTITY_LABELS[s.name] : LABELS[s.name]) || s.name;
+    f.computeHelper = s => s.name === 'image'
+      ? 'Prázdné pole = přibalený obrázek. Cesta pro vlastní obrázek, například /local/moje_pozadi.png (soubor v /config/www/).'
+      : undefined;
     f.addEventListener('value-changed', ev => { ev.stopPropagation(); onChange(ev.detail.value); });
     return parent.appendChild(f);
   }
@@ -468,7 +487,7 @@ class SolaxCardEditor extends HTMLElement {
   data() {
     const c = this._config;
     return [
-      { width: c.width || 0, badge_size: c.badge_size || 100, show_tooltips: c.show_tooltips !== false, image: c.image || DEFAULT_IMAGE, hidden: (c.hidden || []).filter(h => h !== 'battery') },
+      { width: c.width || 0, badge_size: c.badge_size || 100, show_tooltips: c.show_tooltips !== false, image: c.image || '', hidden: (c.hidden || []).filter(h => h !== 'battery') },
       { show_battery: !(c.hidden || []).includes('battery'), show_flow_text: c.show_flow_text !== false,
         flow_background: c.flow_background !== false, flow_position: c.flow_position || 'pod', flow_dx: c.flow_dx || 0, flow_dy: c.flow_dy || 0 },
       { ...DEFAULTS, ...(c.entities || {}) },
